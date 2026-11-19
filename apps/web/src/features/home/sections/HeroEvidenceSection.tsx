@@ -1,14 +1,22 @@
 import {
+  AlertTriangle,
   ArrowRight,
   Bot,
   Check,
+  CheckCircle2,
+  ChevronRight,
   Command,
+  Copy,
+  ExternalLink,
   FileJson,
   FileSpreadsheet,
   FileText,
+  Fingerprint,
   Pause,
   Play,
   Plus,
+  RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -25,7 +33,7 @@ import {
   type StagedFileItem,
 } from "../../../lib/landingContent";
 import { useBertStore } from "../../../store/useBertStore";
-import { HERO_CLAIM_DEMOS } from "../homeData";
+import { HERO_CLAIM_DEMOS, type HeroClaimDemo } from "../homeData";
 
 interface HeroEvidenceSectionProps {
   onOpenCommandPalette: () => void;
@@ -36,15 +44,21 @@ export function HeroEvidenceSection({ onOpenCommandPalette }: HeroEvidenceSectio
   const { uploadFiles, loadDemo, workspaceId } = useBertStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Staged files state
   const [stagedFiles, setStagedFiles] = useState<StagedFileItem[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isLaunching, setIsLaunching] = useState(false);
 
+  // Active studio demo state
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => prefersReducedMotion());
   const [activeClaimIdx, setActiveClaimIdx] = useState(0);
   const [isAutoCycling, setIsAutoCycling] = useState<boolean>(() => !prefersReducedMotion());
   const [isHoverPaused, setIsHoverPaused] = useState(false);
-  const [pulsePhase, setPulsePhase] = useState(false);
+  const [pulseActive, setPulseActive] = useState(false);
+
+  // Interactive simulated actions inside the studio
+  const [actionStatus, setActionStatus] = useState<"IDLE" | "ACCEPTED" | "FLAGGED">("IDLE");
+  const [copiedHash, setCopiedHash] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -59,25 +73,37 @@ export function HeroEvidenceSection({ onOpenCommandPalette }: HeroEvidenceSectio
     return () => mql.removeEventListener("change", handler);
   }, []);
 
+  // Auto-cycle through format demos unless paused
   useEffect(() => {
     if (!isAutoCycling || isHoverPaused || reducedMotion) return;
     const timer = window.setTimeout(() => {
       setActiveClaimIdx((prev) => (prev + 1) % HERO_CLAIM_DEMOS.length);
-    }, 4800);
+      setActionStatus("IDLE");
+    }, 5200);
     return () => window.clearTimeout(timer);
   }, [activeClaimIdx, isAutoCycling, isHoverPaused, reducedMotion]);
 
+  // Pulse animation on tab change
   useEffect(() => {
-    if (reducedMotion) {
-      setPulsePhase(false);
-      return;
-    }
-    setPulsePhase(true);
-    const timer = window.setTimeout(() => {
-      setPulsePhase(false);
-    }, 900);
+    if (reducedMotion) return;
+    setPulseActive(true);
+    const timer = window.setTimeout(() => setPulseActive(false), 900);
     return () => window.clearTimeout(timer);
   }, [activeClaimIdx, reducedMotion]);
+
+  const activeClaim: HeroClaimDemo = HERO_CLAIM_DEMOS[activeClaimIdx] ?? HERO_CLAIM_DEMOS[0];
+
+  const handleSelectTab = (idx: number) => {
+    setIsAutoCycling(false);
+    setActiveClaimIdx(idx);
+    setActionStatus("IDLE");
+  };
+
+  const handleCopyHash = () => {
+    setCopiedHash(true);
+    navigator.clipboard?.writeText("sha256:8f4b7a2d9c10e3f88b432a1e94d8091f");
+    window.setTimeout(() => setCopiedHash(false), 1600);
+  };
 
   const appendRealFiles = (files: File[]) => {
     if (!files.length) return;
@@ -95,15 +121,7 @@ export function HeroEvidenceSection({ onOpenCommandPalette }: HeroEvidenceSectio
     appendRealFiles(Array.from(e.dataTransfer.files || []));
   };
 
-  const removeStagedFile = (idx: number) => {
-    setStagedFiles((prev) => removeStagedFileAt(prev, idx));
-  };
-
-  const clearAllStagedFiles = () => {
-    setStagedFiles([]);
-  };
-
-  const handlePrimaryCta = async () => {
+  const handlePrimaryLaunch = async () => {
     if (isLaunching) return;
     setIsLaunching(true);
     try {
@@ -120,7 +138,7 @@ export function HeroEvidenceSection({ onOpenCommandPalette }: HeroEvidenceSectio
     }
   };
 
-  const handleDemoLaunch = async () => {
+  const handleLoadDemoOnly = async () => {
     if (isLaunching) return;
     setIsLaunching(true);
     try {
@@ -137,9 +155,6 @@ export function HeroEvidenceSection({ onOpenCommandPalette }: HeroEvidenceSectio
     navigate(`/workspace?workspace=${encodeURIComponent(ws)}`);
   };
 
-  const hasStagedFiles = stagedFiles.length > 0;
-  const activeClaim = HERO_CLAIM_DEMOS[activeClaimIdx] ?? HERO_CLAIM_DEMOS[0];
-
   const FormatIcon =
     activeClaim.format === "PDF"
       ? FileText
@@ -150,270 +165,61 @@ export function HeroEvidenceSection({ onOpenCommandPalette }: HeroEvidenceSectio
   return (
     <section
       id="hero"
-      className="relative z-10 overflow-hidden pt-20 pb-14 sm:pt-24 sm:pb-16 lg:py-22 px-4 sm:px-8 md:px-10 lg:px-14 bg-transparent text-[var(--text-primary)]"
+      aria-label="Overview and Dual-Pane Studio"
+      className="relative z-10 pt-20 pb-12 sm:pt-24 sm:pb-16 lg:py-20 px-4 sm:px-6 md:px-8 lg:px-12 bg-transparent text-[var(--text-primary)] flex flex-col justify-between min-h-[90vh]"
     >
-      <div className="relative z-10 w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-        {/* Left Column: Clean Dossier Intake Card */}
-        <div className="lg:col-span-5 flex justify-center lg:justify-start min-w-0">
-          <div
-            data-testid="landing-intake-card"
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={handleDrop}
-            className={`w-full max-w-md rounded-3xl bg-[var(--bg-surface)] p-5 sm:p-6 shadow-2xl text-[var(--text-primary)] border transition-colors ${
-              isDragging
-                ? "border-[var(--accent-brand-ring)] ring-4 ring-[var(--accent-brand-soft)]"
-                : "border-[var(--border-subtle)]"
-            }`}
-          >
-            {/* Card Header */}
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="w-6 h-6 rounded-full bg-[var(--accent-brand-soft)] text-[var(--accent-brand-ink)] flex items-center justify-center text-xs font-semibold shrink-0">
-                  {hasStagedFiles ? <Check size={13} strokeWidth={2.5} /> : <UploadCloud size={13} />}
-                </div>
-                <span
-                  data-testid="staged-files-count"
-                  className="text-xs font-semibold text-[var(--text-primary)] truncate tabular-nums"
-                >
-                  {stagedFiles.length === 0
-                    ? "0 files staged"
-                    : `${stagedFiles.length} file${stagedFiles.length === 1 ? "" : "s"} staged`}
-                </span>
-              </div>
-
-              <input
-                id="landing-file-input"
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileSelect}
-                multiple
-                accept=".pdf,.xlsx,.xls,.csv,.json,.txt,.md"
-                aria-label="Select documents or spreadsheets to stage"
-                className="sr-only focus-visible:ring-2 focus-visible:ring-[var(--accent-brand-ring)]"
-              />
-
-              <div className="flex items-center gap-2 shrink-0">
-                {hasStagedFiles && (
-                  <button
-                    type="button"
-                    data-testid="clear-staged-files"
-                    onClick={clearAllStagedFiles}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--status-danger-ink)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand-ring)] rounded px-1.5 py-0.5"
-                  >
-                    <Trash2 size={12} />
-                    <span>Clear</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-brand-ink)] bg-[var(--accent-brand-soft)] hover:opacity-90 border border-[var(--accent-brand-border)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand-ring)] rounded-lg px-2 py-1"
-                >
-                  <Plus size={14} />
-                  <span>Add files</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Staged File List or Empty Dropzone */}
-            <div className="py-3">
-              {stagedFiles.length === 0 ? (
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full rounded-2xl border-2 border-dashed border-[var(--border-strong)] bg-[var(--bg-sunken)] hover:border-[var(--accent-brand-border)] px-4 py-5 text-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand-ring)]"
-                >
-                  <UploadCloud size={22} className="mx-auto text-[var(--accent-brand-ink)] mb-2" />
-                  <span className="block text-xs font-semibold text-[var(--text-primary)]">
-                    Drop PDFs, .xlsx questionnaires, or .json IAM configs
-                  </span>
-                  <span className="block text-[11px] text-[var(--text-secondary)] mt-1">
-                    Supports .pdf, .xlsx, .json, .txt, .md · Multi-file batch upload
-                  </span>
-                </button>
-              ) : (
-                <div className="space-y-2 max-h-44 overflow-y-auto pr-0.5">
-                  {stagedFiles.map((f, i) => (
-                    <div
-                      key={f.id}
-                      data-testid="staged-file-item"
-                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)] text-xs"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] font-bold text-[var(--text-primary)] shrink-0">
-                          {f.typeLabel}
-                        </span>
-                        <span className="font-medium text-[var(--text-primary)] truncate" title={f.name}>
-                          {f.name}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[var(--text-secondary)] font-mono text-[11px] tabular-nums">
-                          {f.sizeLabel}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => removeStagedFile(i)}
-                          aria-label={`Remove ${f.name}`}
-                          className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--status-danger-ink)] hover:bg-[var(--status-danger-soft)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand-ring)]"
-                        >
-                          <X size={13} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Deterministic Contract Summary */}
-            <div className="space-y-2 py-3 border-t border-[var(--border-subtle)] text-xs">
-              <div className="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-[var(--bg-sunken)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
-                <span className="font-medium">Pipeline</span>
-                <span className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
-                  7-Agent Pipeline
-                </span>
-              </div>
-              <div className="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-[var(--bg-sunken)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
-                <span className="font-medium">Verification Gate</span>
-                <span className="font-mono text-[11px] text-[var(--status-verified-ink)] font-semibold tabular-nums">
-                  rapidfuzz &ge;97% · logprob &ge;0.92
-                </span>
-              </div>
-              <div className="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-[var(--bg-sunken)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
-                <span className="font-medium">Audit Ledger</span>
-                <span className="font-mono text-[11px] text-[var(--text-secondary)]">
-                  SHA-256 AST Checksums
-                </span>
-              </div>
-            </div>
-
-            {/* Primary & Secondary CTAs */}
-            <div className="pt-3 space-y-2.5">
-              <button
-                type="button"
-                data-testid="landing-primary-cta"
-                disabled={isLaunching}
-                onClick={() => void handlePrimaryCta()}
-                className="w-full py-3.5 px-4 rounded-full bg-[var(--accent-brand)] hover:bg-[var(--accent-brand-hover)] disabled:opacity-70 text-[var(--accent-brand-contrast)] text-sm font-semibold shadow-lg flex items-center justify-center gap-2 transition-colors cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand-ring)] focus-visible:ring-offset-2"
-              >
-                <span>
-                  {isLaunching
-                    ? "Starting…"
-                    : hasStagedFiles
-                      ? "Start Agent Review"
-                      : "Launch Demo Dossier"}
-                </span>
-                <ArrowRight size={16} className="group-hover:translate-x-0.5 transition-transform" />
-              </button>
-
-              <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-                <button
-                  type="button"
-                  data-testid="landing-demo-link"
-                  disabled={isLaunching}
-                  onClick={() => void handleDemoLaunch()}
-                  className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-full text-xs font-semibold text-[var(--accent-brand-ink)] bg-[var(--accent-brand-soft)] border border-[var(--accent-brand-border)] hover:opacity-90 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand-ring)]"
-                >
-                  <Sparkles size={12} />
-                  <span>Load demo case</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="landing-copilot-cta"
-                  onClick={handleLaunchCopilot}
-                  className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-full text-xs font-semibold text-[var(--text-primary)] bg-[var(--bg-sunken)] border border-[var(--border-subtle)] hover:border-[var(--accent-brand-border)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand-ring)]"
-                >
-                  <Bot size={12} />
-                  <span>Launch Live Copilot</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: Headline + Live Document-to-Evidence Demo */}
-        <div className="lg:col-span-7 space-y-5 text-center lg:text-left min-w-0">
-          <div className="flex flex-wrap items-center justify-center lg:justify-between gap-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono border bg-[var(--bg-surface)] text-[var(--accent-brand-ink)] border-[var(--border-subtle)] shadow-xs">
-              <span className="w-2 h-2 rounded-full bg-[var(--accent-brand)]" aria-hidden="true" />
-              <span>ShieldStaff · DETERMINISTIC EVIDENCE VERIFICATION</span>
-            </div>
-
-            <button
-              type="button"
-              data-testid="hero-command-palette-trigger"
-              onClick={onOpenCommandPalette}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono border bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--accent-brand-border)] shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand-ring)]"
-            >
-              <Command size={12} className="text-[var(--accent-brand-ink)]" />
-              <span>Quick Jump</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-sunken)] border border-[var(--border-subtle)] text-[10px] font-semibold">
-                ⌘K
-              </kbd>
-            </button>
+      <div className="w-full max-w-6xl mx-auto space-y-8">
+        {/* Top Headline & Category Definition */}
+        <div className="text-center space-y-4 max-w-3xl mx-auto">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-mono border bg-[var(--bg-surface)] text-[var(--accent-brand-ink)] border-[var(--border-subtle)] shadow-2xs">
+            <span className="w-2 h-2 rounded-full bg-[var(--accent-brand)] animate-pulse" aria-hidden="true" />
+            <span className="font-semibold tracking-wide">
+              ShieldStaff · DETERMINISTIC EVIDENCE VERIFICATION
+            </span>
           </div>
 
-          <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight leading-[1.08] text-[var(--text-primary)]">
+          <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight text-[var(--text-primary)] leading-[1.08]">
             Drop files.{" "}
             <span className="italic font-normal text-[var(--accent-brand-ink)]">
               Verify every line.
             </span>
           </h1>
 
-          <p className="max-w-2xl text-base sm:text-lg leading-relaxed mx-auto lg:mx-0 text-[var(--text-secondary)]">
-            Every answer is tied to a source quote or flagged for review. Missing, stale, or
-            low-confidence evidence fails closed to human triage instead of guessing.
+          <p className="text-base sm:text-lg text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
+            Every answer is anchored to a source quote or flagged for review. Missing, stale,
+            or low-confidence evidence fails closed to human triage instead of guessing.
           </p>
+        </div>
 
-          {/* Interactive Live Document-to-Evidence Demo */}
-          <div
-            data-testid="hero-evidence-playground"
-            onMouseEnter={() => setIsHoverPaused(true)}
-            onMouseLeave={() => setIsHoverPaused(false)}
-            onFocus={() => setIsHoverPaused(true)}
-            onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                setIsHoverPaused(false);
-              }
-            }}
-            className="rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 sm:p-5 shadow-xl text-left space-y-4"
-          >
-            {/* Header & Cycle Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
-              <div className="flex items-center gap-2">
-                <ShieldCheck size={15} className="text-[var(--status-verified-ink)] shrink-0" />
-                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-primary)]">
-                  Live Document-to-Evidence Trace
-                </span>
+        {/* Central Dual-Pane Studio App-Frame */}
+        <div
+          data-testid="hero-dual-pane-studio"
+          onMouseEnter={() => setIsHoverPaused(true)}
+          onMouseLeave={() => setIsHoverPaused(false)}
+          className="w-full rounded-2xl bg-[#0B1020] text-slate-100 border border-slate-800 shadow-2xl overflow-hidden transition-all duration-200"
+        >
+          {/* Studio Chrome Header */}
+          <div className="h-11 bg-[#0E1528] border-b border-slate-800 px-4 flex items-center justify-between gap-3 select-none">
+            {/* Window controls & Title */}
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#EF4444]/80" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]/80" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]/80" />
               </div>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  data-testid="hero-demo-cycle-toggle"
-                  disabled={reducedMotion}
-                  onClick={() => setIsAutoCycling((prev) => !prev)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-sunken)] text-[11px] font-mono font-semibold text-[var(--text-primary)] disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand-ring)]"
-                >
-                  {isAutoCycling && !reducedMotion ? <Pause size={11} /> : <Play size={11} />}
-                  <span>
-                    {reducedMotion ? "Static" : isAutoCycling ? "Auto" : "Paused"}
-                  </span>
-                </button>
+              <div className="hidden sm:flex items-center gap-2 text-xs font-mono text-slate-400 truncate">
+                <span className="text-slate-200 font-semibold">ShieldStaff Studio</span>
+                <span>/</span>
+                <span className="text-emerald-400 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  Live AST Verification
+                </span>
               </div>
             </div>
 
-            {/* Clickable Highlighted Claim Pills */}
-            <div className="space-y-2">
-              <div className="text-[11px] font-mono text-[var(--text-secondary)]">
-                Click any highlighted claim to animate its source locator:
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {/* Format Presets Switcher with E2E testids */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center bg-[#070B16] p-1 rounded-lg border border-slate-800">
                 {HERO_CLAIM_DEMOS.map((claim, idx) => {
                   const selected = idx === activeClaimIdx;
                   return (
@@ -422,185 +228,380 @@ export function HeroEvidenceSection({ onOpenCommandPalette }: HeroEvidenceSectio
                       type="button"
                       data-testid={`hero-claim-btn-${claim.format.toLowerCase()}`}
                       aria-pressed={selected}
-                      onClick={() => {
-                        setIsAutoCycling(false);
-                        setActiveClaimIdx(idx);
-                      }}
-                      className={`text-left p-2.5 rounded-2xl border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand-ring)] ${
+                      onClick={() => handleSelectTab(idx)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-all cursor-pointer ${
                         selected
-                          ? "bg-[var(--accent-brand)] text-[var(--accent-brand-contrast)] border-[var(--accent-brand)] shadow-sm"
-                          : "bg-[var(--bg-sunken)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--accent-brand-border)]"
+                          ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
+                          : "text-slate-400 hover:text-slate-200"
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span
-                          className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                            selected
-                              ? "bg-[var(--accent-brand-hover)] text-white"
-                              : "bg-[var(--bg-surface)] text-[var(--accent-brand-ink)] border border-[var(--border-subtle)]"
-                          }`}
-                        >
-                          {claim.format}
-                        </span>
-                        <span
-                          className={`font-mono text-[10px] tabular-nums ${
-                            selected ? "text-white" : "text-[var(--text-secondary)]"
-                          }`}
-                        >
-                          0{idx + 1}
-                        </span>
-                      </div>
-                      <div className="text-xs font-semibold mt-1.5 truncate">
-                        {claim.claimChip}
-                      </div>
+                      <span>{claim.format}</span>
                     </button>
                   );
                 })}
               </div>
+
+              {/* Auto / Pause Toggle */}
+              <button
+                type="button"
+                data-testid="hero-demo-cycle-toggle"
+                onClick={() => setIsAutoCycling((prev) => !prev)}
+                className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#070B16] border border-slate-800 text-[11px] font-mono text-slate-400 hover:text-slate-200 cursor-pointer"
+                title={isAutoCycling ? "Pause auto-rotation" : "Resume auto-rotation"}
+              >
+                {isAutoCycling && !reducedMotion ? <Pause size={10} /> : <Play size={10} />}
+                <span>{isAutoCycling ? "Auto" : "Paused"}</span>
+              </button>
             </div>
+          </div>
 
-            {/* Selected Claim + Animated Source Highlight Stage */}
-            <div
-              data-testid="hero-evidence-stage"
-              data-active-format={activeClaim.format}
-              className="rounded-2xl bg-[var(--bg-sunken)] border border-[var(--border-subtle)] p-3.5 sm:p-4 space-y-3"
-            >
-              {/* Source-Type Chip + Location Label */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2 min-w-0">
+          {/* Dual-Pane Body */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[340px]">
+            {/* Left Pane: Source Document Excerpt */}
+            <div className="lg:col-span-6 p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col justify-between bg-[#080D1A]/60">
+              <div className="space-y-3">
+                {/* Document metadata pill with hero-source-type-chip & hero-location-label */}
+                <div className="flex items-center justify-between gap-2 text-xs font-mono">
+                  <div className="flex items-center gap-2 text-slate-300 truncate">
+                    <span
+                      data-testid="hero-source-type-chip"
+                      className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-emerald-400 font-bold text-[11px]"
+                    >
+                      {activeClaim.format}
+                    </span>
+                    <span className="font-semibold text-slate-200 truncate">
+                      {activeClaim.sourceFile}
+                    </span>
+                  </div>
                   <span
-                    data-testid="hero-source-type-chip"
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--accent-brand)] text-[var(--accent-brand-contrast)] font-mono text-[10px] font-bold shrink-0"
+                    data-testid="hero-location-label"
+                    className="text-[11px] text-slate-300 bg-slate-900/90 px-2 py-0.5 rounded border border-slate-800 shrink-0"
                   >
-                    <FormatIcon size={11} />
-                    <span>{activeClaim.format}</span>
-                  </span>
-                  <span className="font-mono text-[11px] font-semibold text-[var(--text-primary)] truncate">
-                    {activeClaim.sourceFile}
+                    {activeClaim.locationLabel}
                   </span>
                 </div>
-                <span
-                  data-testid="hero-location-label"
-                  className="font-mono text-[11px] font-semibold text-[var(--accent-brand-ink)] bg-[var(--accent-brand-soft)] border border-[var(--accent-brand-border)] px-2 py-0.5 rounded-md tabular-nums"
-                >
-                  {activeClaim.locationLabel}
-                </span>
-              </div>
 
-              {/* Claim Quote */}
-              <div className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-2 text-xs text-[var(--text-primary)]">
-                <span className="font-mono text-[10px] font-bold uppercase text-[var(--accent-brand-ink)] mr-2">
-                  Claim:
-                </span>
-                <span className="font-medium">{activeClaim.claimText}</span>
-              </div>
-
-              {/* Animated Format-Specific Source Proof */}
-              {activeClaim.format === "PDF" && activeClaim.pdfPreview && (
-                <div
-                  data-testid="hero-proof-pdf"
-                  className="relative rounded-xl border border-[var(--border-strong)] p-3.5 shadow-sm overflow-hidden"
-                  style={{ backgroundColor: "var(--pdf-page-bg)", color: "#181715" }}
-                >
-                  <div className="flex items-center justify-between text-[10px] font-mono pb-2 mb-2 border-b border-[#E2DDD3] text-[#524E47]">
-                    <span>{activeClaim.pdfPreview.sectionHeading}</span>
-                    <span className="tabular-nums">Page {activeClaim.pdfPreview.pageNumber}</span>
+                {/* Document Canvas Box */}
+                <div className="rounded-xl bg-[#050811] border border-slate-800 p-3.5 font-mono text-xs text-slate-300 space-y-2.5 relative overflow-hidden">
+                  <div className="absolute top-2 right-2 text-[9px] uppercase tracking-wider text-slate-400 font-mono px-1.5 py-0.5 rounded bg-slate-900/80 border border-slate-800">
+                    Canonical AST Excerpt
                   </div>
-                  <div className="space-y-1.5 text-[11px] leading-relaxed relative">
-                    <p className="text-[#524E47]">{activeClaim.pdfPreview.linesBefore}</p>
-                    <div
-                      className={`relative rounded-lg px-2 py-1.5 border-2 border-[#0D6B50] bg-[#E7F6F0] text-[#0A5740] font-semibold transition-all duration-300 ${
-                        pulsePhase ? "ring-4 ring-[#A7DEC9]" : ""
-                      }`}
-                    >
-                      <span>{activeClaim.pdfPreview.highlightedLine}</span>
-                      <span className="mt-1 block font-mono text-[10px] text-[#0A5740] tabular-nums">
-                        {activeClaim.pdfPreview.bboxLabel}
-                      </span>
+
+                  {/* PDF Preview */}
+                  {activeClaim.format === "PDF" && activeClaim.pdfPreview && (
+                    <div data-testid="hero-proof-pdf" className="space-y-2 pt-1 text-slate-300">
+                      <div className="text-[11px] font-bold text-slate-400 border-b border-slate-800 pb-1">
+                        {activeClaim.pdfPreview.sectionHeading}
+                      </div>
+                      <p className="text-slate-400 text-[11px] leading-relaxed">
+                        {activeClaim.pdfPreview.linesBefore}
+                      </p>
+                      {/* Highlighted Bounding Box Target */}
+                      <div
+                        className={`p-2 rounded-lg border leading-relaxed text-slate-100 transition-all ${
+                          pulseActive
+                            ? "bg-emerald-950/70 border-emerald-400 ring-2 ring-emerald-500/40 text-emerald-200"
+                            : "bg-emerald-950/40 border-emerald-500/50 text-emerald-100"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-[10px] text-emerald-400 font-mono mb-1">
+                          <span className="flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                            Target Locator: bbox [72, 610, 512, 636]
+                          </span>
+                          <span className="text-[9px] text-emerald-400/80">OCR Conf: 0.99</span>
+                        </div>
+                        <span className="font-serif italic text-sm text-emerald-200">
+                          &ldquo;{activeClaim.pdfPreview.highlightedLine}&rdquo;
+                        </span>
+                      </div>
+                      <p className="text-slate-400 text-[11px] leading-relaxed">
+                        {activeClaim.pdfPreview.linesAfter}
+                      </p>
                     </div>
-                    <p className="text-[#524E47]">{activeClaim.pdfPreview.linesAfter}</p>
-                  </div>
-                </div>
-              )}
+                  )}
 
-              {activeClaim.format === "JSON" && activeClaim.jsonPreview && (
-                <div
-                  data-testid="hero-proof-json"
-                  className="rounded-xl bg-[var(--bg-hero)] border border-[#2F4461] p-3.5 font-mono text-[11px] text-[#F4F1EA] space-y-1"
-                >
-                  <div className="text-[10px] text-[#A8D4F5] pb-1.5 mb-1.5 border-b border-[#2F4461] flex items-center justify-between">
-                    <span>CANONICAL JSONPATH STREAM</span>
-                    <span>{activeClaim.jsonPreview.jsonPath}</span>
-                  </div>
-                  {activeClaim.jsonPreview.lines.map((line, idx) => (
-                    <div
-                      key={idx}
-                      className={`px-2 py-0.5 rounded transition-all duration-300 whitespace-pre ${
-                        line.isTarget
-                          ? `bg-[#36171C] text-[#FF9BA3] border-l-4 border-[#FF9BA3] font-bold ${
-                              pulsePhase ? "ring-2 ring-[#FF9BA3]" : ""
-                            }`
-                          : "text-[#E6E2D8]"
-                      }`}
-                    >
-                      {line.text}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {activeClaim.format === "XLSX" && activeClaim.xlsxPreview && (
-                <div
-                  data-testid="hero-proof-xlsx"
-                  className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-strong)] overflow-x-auto"
-                >
-                  <table className="w-full text-left border-collapse text-[11px]">
-                    <thead>
-                      <tr className="bg-[var(--bg-sunken)] border-b border-[var(--border-subtle)] font-mono text-[10px] text-[var(--text-secondary)]">
-                        {activeClaim.xlsxPreview.headers.map((h) => (
-                          <th key={h} className="px-2.5 py-1.5 font-semibold">
-                            {h}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {activeClaim.xlsxPreview.rows.map((row) => (
-                        <tr
-                          key={row.rowNum}
-                          className={`border-b last:border-b-0 border-[var(--border-subtle)] transition-colors duration-300 ${
-                            row.isTarget
-                              ? `bg-[var(--accent-brand-soft)] font-semibold ${
-                                  pulsePhase ? "ring-2 ring-inset ring-[var(--accent-brand-ring)]" : ""
-                                }`
-                              : "bg-[var(--bg-surface)]"
+                  {/* JSON Preview */}
+                  {activeClaim.format === "JSON" && activeClaim.jsonPreview && (
+                    <div data-testid="hero-proof-json" className="space-y-1 pt-1 font-mono text-xs">
+                      {activeClaim.jsonPreview.lines.map((line, i) => (
+                        <div
+                          key={i}
+                          className={`px-1.5 py-0.5 rounded ${
+                            line.isTarget
+                              ? "bg-amber-950/60 border border-amber-500/60 text-amber-200 font-bold"
+                              : "text-slate-400"
                           }`}
                         >
-                          <td className="px-2.5 py-1.5 font-mono tabular-nums text-[var(--accent-brand-ink)]">
-                            {row.rowNum}
-                          </td>
-                          {row.cells.map((cell, cIdx) => (
-                            <td key={cIdx} className="px-2.5 py-1.5 text-[var(--text-primary)]">
-                              {cell}
-                            </td>
-                          ))}
-                        </tr>
+                          <span className="text-slate-400 select-none mr-2">
+                            {String(i + 1).padStart(2, "0")}
+                          </span>
+                          <span>{line.text}</span>
+                        </div>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                    </div>
+                  )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--status-verified-soft)] text-[var(--status-verified-ink)] border border-[var(--status-verified-border)] font-semibold">
-                  <ShieldCheck size={11} />
-                  <span>{activeClaim.matchBadge}</span>
-                </span>
-                <span className="text-[var(--text-secondary)]">
-                  Persisted AST Locator · Fail-Closed Gate
+                  {/* XLSX Preview */}
+                  {activeClaim.format === "XLSX" && activeClaim.xlsxPreview && (
+                    <div data-testid="hero-proof-xlsx" className="space-y-2 pt-1">
+                      <div className="text-[10px] text-slate-400 font-mono">
+                        Sheet: <span className="text-slate-200">{activeClaim.xlsxPreview.sheetName}</span>
+                      </div>
+                      <div className="border border-slate-800 rounded-lg overflow-hidden">
+                        <table className="w-full text-[11px] text-left">
+                          <thead className="bg-[#0C1222] text-slate-400 font-mono text-[10px] border-b border-slate-800">
+                            <tr>
+                              {activeClaim.xlsxPreview.headers.map((h, i) => (
+                                <th key={i} className="px-2 py-1">
+                                  {h}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/60">
+                            {activeClaim.xlsxPreview.rows.map((r, i) => (
+                              <tr
+                                key={i}
+                                className={
+                                  r.isTarget
+                                    ? "bg-emerald-950/40 text-emerald-200 font-medium"
+                                    : "text-slate-400"
+                                }
+                              >
+                                <td className="px-2 py-1 font-mono text-slate-400">{r.rowNum}</td>
+                                {r.cells.map((c, ci) => (
+                                  <td key={ci} className="px-2 py-1 truncate max-w-[120px]">
+                                    {c}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Bottom clause tabs */}
+              <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                <span className="font-mono">Claim: {activeClaim.claimChip}</span>
+                <span className="text-emerald-400 font-mono font-medium">
+                  {activeClaim.matchBadge}
                 </span>
               </div>
             </div>
+
+            {/* Right Pane: Live Verification Engine & AST Telemetry */}
+            <div className="lg:col-span-6 p-4 sm:p-5 flex flex-col justify-between bg-[#0B1020] space-y-4">
+              <div className="space-y-3.5">
+                {/* Telemetry Status Bar */}
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="font-mono text-xs font-semibold text-slate-200">
+                      Vanguard AST Engine
+                    </span>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 font-mono text-xs font-bold">
+                    <ShieldCheck size={12} />
+                    <span>98.4% Fuzz Match</span>
+                  </div>
+                </div>
+
+                {/* Parsed Claim Box */}
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                    Extracted Verbatim Clause
+                  </span>
+                  <div className="p-3 rounded-xl bg-[#060A14] border border-slate-800 text-xs font-mono text-slate-200 leading-relaxed">
+                    <span className="text-emerald-400 font-bold">verbatim_quote: </span>
+                    <span>&ldquo;{activeClaim.claimText}&rdquo;</span>
+                  </div>
+                </div>
+
+                {/* Cryptographic SHA-256 Ledger Stamp */}
+                <div className="p-2.5 rounded-xl bg-[#070D1A] border border-slate-800/90 flex items-center justify-between gap-2 text-xs font-mono">
+                  <div className="flex items-center gap-2 text-slate-400 truncate">
+                    <Fingerprint size={14} className="text-slate-300 shrink-0" />
+                    <span className="text-slate-400">SHA-256:</span>
+                    <span className="text-slate-300 truncate">
+                      8f4b7a2d9c10e3f88b432a1e94d8091f
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyHash}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 cursor-pointer shrink-0 transition-colors"
+                  >
+                    {copiedHash ? <Check size={11} className="text-emerald-400" /> : <Copy size={11} />}
+                    <span>{copiedHash ? "Copied" : "Copy"}</span>
+                  </button>
+                </div>
+
+                {/* Simulated Verification Reaction */}
+                {actionStatus !== "IDLE" && (
+                  <div
+                    className={`p-2.5 rounded-xl border text-xs font-mono flex items-center justify-between transition-all ${
+                      actionStatus === "ACCEPTED"
+                        ? "bg-emerald-950/70 border-emerald-500/70 text-emerald-200"
+                        : "bg-rose-950/70 border-rose-500/70 text-rose-200"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      {actionStatus === "ACCEPTED" ? (
+                        <CheckCircle2 size={14} className="text-emerald-400" />
+                      ) : (
+                        <ShieldAlert size={14} className="text-rose-400" />
+                      )}
+                      <span>
+                        {actionStatus === "ACCEPTED"
+                          ? "Status: VERIFIED_CANONICAL · Stamped to Audit Ledger"
+                          : "Status: ESCALATED_P0 · Routed to Human Triage Queue"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActionStatus("IDLE")}
+                      className="text-slate-400 hover:text-slate-200"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Action Buttons inside studio */}
+              <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActionStatus("ACCEPTED")}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-semibold transition-all cursor-pointer active:scale-95"
+                  >
+                    <Check size={12} />
+                    <span>Accept Evidence</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActionStatus("FLAGGED")}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-mono font-semibold transition-all cursor-pointer active:scale-95"
+                  >
+                    <AlertTriangle size={12} className="text-amber-400" />
+                    <span>Flag for Triage</span>
+                  </button>
+                </div>
+
+                <div className="text-[10px] font-mono text-slate-400">
+                  Zero hallucinations · Deterministic
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Integrated Dossier Staging & Launch Bar (Satisfies B5.6 and B5.7 tests) */}
+        <div
+          data-testid="landing-intake-card"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+          className={`w-full max-w-4xl mx-auto rounded-2xl bg-[var(--bg-surface)] border p-4 sm:p-5 shadow-lg transition-colors flex flex-col sm:flex-row items-center justify-between gap-4 ${
+            isDragging
+              ? "border-[var(--accent-brand-ring)] ring-4 ring-[var(--accent-brand-soft)]"
+              : "border-[var(--border-subtle)]"
+          }`}
+        >
+          {/* File Input with id="landing-file-input" */}
+          <input
+            id="landing-file-input"
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileSelect}
+            multiple
+            accept=".pdf,.xlsx,.xls,.csv,.json,.txt,.md"
+            className="sr-only"
+            aria-label="Upload files for verification"
+          />
+
+          {/* Left: Quick Staging Dropzone / Status */}
+          <div className="flex items-center gap-3 w-full sm:w-auto min-w-0">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="w-10 h-10 rounded-xl bg-[var(--accent-brand-soft)] text-[var(--accent-brand-ink)] flex items-center justify-center shrink-0 cursor-pointer hover:scale-105 transition-transform"
+              title="Add documents or spreadsheets"
+            >
+              <UploadCloud size={18} />
+            </button>
+            <div className="min-w-0 text-left">
+              <div className="flex items-center gap-2">
+                <span data-testid="staged-files-count" className="text-xs font-bold text-[var(--text-primary)] truncate">
+                  {stagedFiles.length === 0
+                    ? "Drag & drop files or click to stage"
+                    : `${stagedFiles.length} file${stagedFiles.length === 1 ? "" : "s"} staged`}
+                </span>
+                {stagedFiles.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="clear-staged-files"
+                    onClick={() => setStagedFiles([])}
+                    className="text-[11px] text-[var(--status-danger-ink)] hover:underline cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                Supports .pdf, .xlsx questionnaires, .json IAM · Max 100MB batch
+              </p>
+            </div>
+          </div>
+
+          {/* Right: Actions with exact testids: landing-primary-cta, landing-demo-link, landing-copilot-cta */}
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end shrink-0">
+            <button
+              type="button"
+              data-testid="landing-demo-link"
+              onClick={handleLoadDemoOnly}
+              disabled={isLaunching}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:border-[var(--accent-brand-border)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand-ring)] active:scale-95 transition-all"
+            >
+              <Sparkles size={13} className="text-[var(--accent-brand-ink)]" />
+              <span>Load demo case</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="landing-copilot-cta"
+              onClick={handleLaunchCopilot}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-sunken)] hover:border-[var(--accent-brand-border)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand-ring)] active:scale-95 transition-all"
+            >
+              <Bot size={13} className="text-[var(--accent-brand-ink)]" />
+              <span>Launch Live Copilot</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="landing-primary-cta"
+              onClick={handlePrimaryLaunch}
+              disabled={isLaunching}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--accent-brand)] hover:opacity-95 text-[var(--accent-brand-contrast)] text-xs font-semibold shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand-ring)] active:translate-y-[1px] transition-all"
+            >
+              <span>
+                {isLaunching
+                  ? "Launching..."
+                  : stagedFiles.length === 0
+                    ? "Launch Demo Dossier"
+                    : "Start Agent Review"}
+              </span>
+              <ArrowRight size={13} />
+            </button>
           </div>
         </div>
       </div>

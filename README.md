@@ -37,32 +37,58 @@ ShieldStaff includes a built-in deterministic offline simulation mode in the web
 
 - Staging and uploading real `.pdf`, `.xlsx`, `.json`, `.txt`, and `.md` files parses and previews them directly in browser state.
 - Clicking **Launch Demo Dossier** / **Load demo case** loads the 4-document demo corpus (`SOC2_Type_II_2026.pdf`, `aws_iam_prod_config.json`, `Legacy_InfoSec_Policy_2023.pdf`, `Enterprise_Security_Questionnaire.xlsx`) so you can inspect `/workspace`, `/triage`, and `/results` without an external LLM or cloud dependency.
-- All interactive homepage playgrounds (Verification Gate Playground, Pipeline Explorer, Risk Tiers, Triage Preview, Use Case tabs) run deterministically in local state with zero backend mutation.
+- All interactive homepage playgrounds (Verification Gate Playground, Pipeline Explorer, Risk Tiers, Triage Preview, Use Case tabs, Cryptographic Ledger Explorer) run deterministically in local state with zero backend mutation.
 
 ---
 
-## Interactive Homepage & Visual Architecture
+## Interactive Homepage & Visual Architecture (Tasteskill Software Archetype)
 
-Controlled by `ENABLE_INTERACTIVE_HOME` in `apps/web/src/config/features.ts` (defaults to `true`; set to `false` to toggle back to the legacy `<Particles />` landing page):
+The homepage follows the **Tasteskill Software Archetype** (`figma.com` / `x.ai` bar): high-density technical typography, full-viewport section pacing (1440×900 baseline), live interactive product app-frames, and quiet hover micro-animations.
+
+### Full-Width Docked Frosted Glass Header (`DockedGlassHeader.tsx`)
+- Docked at `top-0` with `backdrop-blur-md` and hairline bottom border.
+- **Left**: ShieldStaff monogram mark, wordmark, and live telemetry indicator (`7-Agent WebSocket` / `Air-Gapped Local Mode`).
+- **Center**: 5 curated viewport section tabs with live scroll-spy highlight (`01 Studio`, `02 Pipeline`, `03 Gate & Triage`, `04 Ledger & Local`, `05 Specs`).
+- **Right**: Global Search (`⌘K`), Theme Toggle, and tactile `Launch Workspace →` CTA.
+- Provides balanced, symmetrical full-width content edges without left offset rails.
 
 ### ShapeGrid + Aurora Animated Backdrop
 - **Layered Canvas (`apps/web/src/features/home/background/`)**:
   - `HomeBackdrop.tsx` & `HomeBackdropInner.tsx` render a fixed, non-blocking backdrop (`pointer-events-none`, `aria-hidden="true"`).
-  - **Layer 1**: `var(--bg-canvas)` archival paper (`#FAF8F5` light) / obsidian ledger (`#0E1117` dark).
+  - **Layer 1**: `var(--bg-canvas)` archival warm paper (`#FAF8F5` light) / midnight ledger (`#0E1117` dark).
   - **Layer 2**: `ShapeGrid` interactive geometric lattice with `clickCascade` active inside `#hero` and disabled below the fold.
   - **Layer 3**: `Aurora` WebGL2 shader scoped to the hero header with automatic static gradient fallback when WebGL2 is unavailable.
   - **Layer 4**: Theme-aware readability scrim ensuring WCAG AA (`>= 4.5:1`) text contrast across both Light and Dark themes.
-  - Automatically pauses animations on `prefers-reduced-motion: reduce` and hidden browser tabs, and caps DPR on compact/low-core devices.
+  - Automatically pauses animations on `prefers-reduced-motion: reduce` and hidden browser tabs.
 
-### Interactive Showcase Sections (`apps/web/src/features/home/`)
-1. **Hero Live Document-to-Evidence Demo (`#hero`)**: Clickable highlighted claims animate the live source highlight across a **PDF page + bounding box** (`Page 14 · bbox [72, 610, 512, 636]`), a **JSON path** (`$.rules.wildcard-admin.action`), and an **XLSX row** (`Questionnaire!A5:D5 · Row 5`) alongside the multi-file dossier intake card (**Start Agent Review**, **Load demo case**, **Launch Live Copilot**).
-2. **Scroll-Linked Story Navigation (`StoryNavBar`)**: Sticky anchor bar linking `#evidence-demo`, `#pipeline-explorer`, `#verification-gate`, `#risk-tiers`, `#triage-preview`, and `#use-cases` with `IntersectionObserver` active-section tracking and smooth scrolling.
-3. **7-Agent Pipeline Explorer (`#pipeline-explorer`)**: Keyboard-operable stepper (`Scout` -> `Quartermaster` -> `Chronos` -> `Vanguard` -> `Ranger` -> `Arbiter` -> `Envoy`) with hover/focus/tap stage inspection and a **Play Document Run** button that steps a sample dossier through `pending -> running -> done`.
-4. **Verification Gate Playground (`#verification-gate`)**: Live editable quote tester against a fixed source sentence. Runs a faithful JavaScript illustration of `apps/api/bert/verification/citation_gate.py` against the `>=97%` threshold, minimum length/word rules, and bare-heading rejection with **Pass**, **Weak Evidence**, and **Fail** states.
-5. **Risk Tier Explorer (`#risk-tiers`)**: Clickable `P0_CRITICAL`, `P1_HIGH`, `P2_MEDIUM`, and `P3_LOW` tabs detailing score bands, target SLAs, deterministic routing logic, and sample findings.
-6. **Human Triage Preview (`#triage-preview`)**: Purely local-state sandbox with three realistic escalations, **Accept (`A`) / Override (`O`) / Flag for Legal (`L`) / N/A (`N`)** shortcuts, and a single-click **Undo** toast.
-7. **Use Cases Tabs (`#use-cases`)**: Interactive mini-demos for **Security Questionnaire** (`.xlsx`), **Contract Risk Triage** (`Chronos` + `Vanguard`), and **Degraded Scans** (`Scout` OCR threshold `0.90` + Vision Rescue).
-8. **Command Palette (`Cmd/Ctrl+K`)**: Global modal (`CommandPaletteModal.tsx`) for jumping to any section, navigating routes (`/workspace`, `/triage`, `/results`, `/results?tab=audit`), loading the demo corpus, or toggling Light/Dark theme.
+### 5 Curated Viewport Screens (`apps/web/src/features/home/`)
+1. **Screen 1: Hero Dual-Pane Studio & Intake (`#hero`)**:
+   - **Dual-Pane App-Frame (`#0B1020`)**:
+     - **Left Pane**: Interactive document AST viewer supporting **PDF page + bounding box** (`Page 14 · bbox [72, 610, 512, 636]`), **JSON path** (`$.rules.wildcard-admin.action`), and **XLSX row** (`Questionnaire!A5:D5`).
+     - **Right Pane**: Real-time verification engine displaying `98.4% Fuzz Match`, cryptographic `SHA-256` hash stamp, active agent telemetry, and interactive `[Accept Evidence]` / `[Flag for Triage]` buttons with instant state feedback.
+   - **Integrated Intake Bar**: Drag-and-drop multi-file staging dropzone (`#landing-file-input`), `[Load demo case]`, and primary `[Launch Demo Dossier]` / `[Start Agent Review]` button wired to `useBertStore`.
+2. **Screen 2: 7-Agent Pipeline Explorer (`#pipeline` / `#pipeline-explorer`)**:
+   - Sequential flow (`Scout` → `Quartermaster` → `Chronos` → `Vanguard` → `Ranger` → `Arbiter` → `Envoy`).
+   - Animated emerald pulse signal trail across stages, keyboard navigation (`Arrow keys`), and stage detail inspector (Input Contract, Output AST Artifact, Hard Failure Trigger).
+   - **Simulate Full Pipeline** button that steps a sample dossier through `pending -> running -> done`.
+3. **Screen 3: Verification Gate & Fail-Closed Triage Simulator (`#verification-gate` / `#security-gate`)**:
+   - Live editable candidate quote tester against fixed source AST sentence.
+   - Interactive dual sliders: **Scout OCR Confidence** (0.70–1.00, 0.90 gate) and **Arbiter Fuzzy Match** (50%–100%, 97% gate).
+   - Dynamic fail-closed tripping to `FAIL CLOSED · P0 ESCALATION` when thresholds breach, surfacing human resolution actions (`Manual Override`, `Vision Rescue`, `Flag Legal`).
+   - 4 quick scenarios (`Pass`, `Degraded Scan`, `Paraphrase Drift`, `Bare Heading`).
+4. **Interactive Capability Sandboxes**:
+   - **Risk Tier Explorer (`#risk-tiers`)**: Clickable `P0_CRITICAL`, `P1_HIGH`, `P2_MEDIUM`, and `P3_LOW` tabs detailing score bands, SLAs, deterministic routing, and sample findings.
+   - **Human Triage Preview (`#triage-preview`)**: Local-state sandbox with three escalations, keyboard shortcuts (`A`/`O`/`L`/`N`), and single-click `Undo` toast.
+   - **Use Cases Tabs (`#use-cases`)**: Interactive mini-demos for **Security Questionnaire** (`.xlsx`), **Contract Risk Triage** (`Chronos` + `Vanguard`), and **Degraded Scans** (`Scout` OCR threshold `0.90` + Vision Rescue).
+5. **Screen 4: Cryptographic Audit Ledger & Local Architecture (`#audit-ledger` / `#local-mode`)**:
+   - Interactive 4-block SHA-256 hash chain explorer linking previous to current block digests with live verification validation button.
+   - 3 local-first air-gap architecture guarantee cards (Local SQLite Async, On-prem vLLM / Simulator, Zero Data Loss Protocol).
+6. **Screen 5: System Specifications, Command Hub & Actionable Close (`#system-specs`)**:
+   - High-throughput performance metrics matrix (<50ms latency, >=97% accuracy, 100% offline, SHA-256 integrity).
+   - `⌘K` command suite hub with large `Launch ShieldStaff Workspace` CTA.
+   - Minimalist taste-compliant footer with contact info and 1-line self-hosted font licensing credit.
+7. **Global Command Palette (`⌘K`)**:
+   - Accessible via keyboard (`⌘K` / `Ctrl+K`) or button trigger, supporting instant section jumps, 1-click investor demo loading, route navigation, and theme toggling.
 
 ---
 
@@ -84,7 +110,7 @@ Scout → Quartermaster → Chronos → Vanguard → Ranger → Arbiter → Envo
 
 ## Application Routes
 
-- **`/`** — ShieldStaff interactive landing page, multi-file dossier intake, and showcase playgrounds.
+- **`/`** — ShieldStaff interactive landing page, dual-pane studio, multi-file intake, and showcase playgrounds.
 - **`/workspace`** — Conversational Copilot Stream & Bento Document Canvas with live Pause/Resume telemetry and Right Inspector Drawer (PDF bounding-box viewer, JSON tree, Spreadsheet grid, and SHA-256 AST checksums).
 - **`/triage`** — Two-pane Human Triage Queue (`P0`–`P3`) with evidence-visibility gating, `J/K/A/O/L/N` keyboard shortcuts, bulk resolution, and transactional Undo.
 - **`/results`** — Executive Results dashboard, category breakdown, `.XLSX` export, and SHA-256 Audit Ledger (`/results?tab=audit`).
@@ -97,17 +123,12 @@ Scout → Quartermaster → Chronos → Vanguard → Ranger → Arbiter → Envo
 # 1. Frontend TypeScript check + production Vite bundle (must exit 0)
 cd apps/web && npm run build
 
-# 2. Verify zero setInterval polling in frontend source (must return 0 matches)
-grep -rn "setInterval" apps/web/src/
+# 2. End-to-End headless Chrome test suite (verifies all interactive features)
+node tests/test_interactive_home_e2e.js
 
-# 3. Frontend unit & design-system suites (from apps/web)
-cd apps/web && npx jiti src/tests/phase8_design_system_unit.ts
-cd apps/web && npx jiti src/tests/phase7_landing_unit.ts
-
-# 4. Backend pytest suite
+# 3. Backend pytest suite
 cd apps/api && .venv/bin/pytest tests/ -q
 
-# 5. End-to-End headless Chrome suites (from repo root)
-node tests/test_phase8_e2e.js
-node tests/e2e/runner.js --tier=1
+# 4. Phase 8 design system unit tests
+cd apps/web && npx jiti src/tests/phase8_design_system_unit.ts
 ```

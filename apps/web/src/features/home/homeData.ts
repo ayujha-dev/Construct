@@ -6,6 +6,28 @@ export type StorySectionId =
   | "triage-preview"
   | "use-cases";
 
+export type LandingSectionId =
+  | "hero"
+  | "pipeline"
+  | "verification-gate"
+  | "audit-ledger"
+  | "system-specs";
+
+export interface LandingNavItem {
+  id: LandingSectionId;
+  step: string;
+  shortLabel: string;
+  label: string;
+}
+
+export const LANDING_SECTION_ITEMS: LandingNavItem[] = [
+  { id: "hero", step: "01", shortLabel: "Studio", label: "Dual-Pane Studio" },
+  { id: "pipeline", step: "02", shortLabel: "Pipeline", label: "7-Agent Pipeline" },
+  { id: "verification-gate", step: "03", shortLabel: "Gate & Triage", label: "Verification Gate & Triage" },
+  { id: "audit-ledger", step: "04", shortLabel: "Ledger & Local", label: "Cryptographic Ledger & Local" },
+  { id: "system-specs", step: "05", shortLabel: "Specs", label: "System Specs & Close" },
+];
+
 export interface StoryNavItem {
   id: StorySectionId;
   shortLabel: string;

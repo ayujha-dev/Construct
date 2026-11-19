@@ -4,6 +4,8 @@ import {
   Bot,
   Command,
   Compass,
+  FileCheck2,
+  HardDrive,
   Moon,
   Search,
   ShieldCheck,
@@ -16,11 +18,11 @@ import { useNavigate } from "react-router-dom";
 import { scrollToSection } from "../../lib/landingContent";
 import { useTheme } from "../../lib/theme";
 import { useBertStore } from "../../store/useBertStore";
-import { STORY_NAV_ITEMS } from "./homeData";
+import { LANDING_SECTION_ITEMS } from "./homeData";
 
 interface CommandItem {
   id: string;
-  group: "Sections" | "Routes" | "Preferences";
+  group: "Sections" | "Actions" | "Routes" | "Preferences";
   label: string;
   hint: string;
   keywords: string;
@@ -54,23 +56,50 @@ export function CommandPaletteModal({ open, onClose }: CommandPaletteModalProps)
 
   const commands = useMemo<CommandItem[]>(() => {
     const ws = encodeURIComponent(workspaceId || "default");
-    const sectionCommands: CommandItem[] = STORY_NAV_ITEMS.map((item) => ({
+    const sectionCommands: CommandItem[] = LANDING_SECTION_ITEMS.map((item) => ({
       id: `section-${item.id}`,
       group: "Sections",
-      label: item.label,
+      label: `${item.step} · ${item.label}`,
       hint: `#${item.id}`,
-      keywords: `${item.label} ${item.id} section jump`,
+      keywords: `${item.label} ${item.shortLabel} ${item.id} section jump`,
       run: () => {
         onClose();
         scrollToSection(item.id);
       },
     }));
 
+    const actionCommands: CommandItem[] = [
+      {
+        id: "action-load-demo",
+        group: "Actions",
+        label: "Load Investor Demo Dossier (SOC 2 + IAM + XLSX)",
+        hint: "Demo Case",
+        keywords: "demo corpus load sample soc2 iam investor",
+        run: async () => {
+          onClose();
+          await loadDemo();
+          const latestWs = useBertStore.getState().workspaceId || workspaceId || "default";
+          navigate(`/workspace?workspace=${encodeURIComponent(latestWs)}`);
+        },
+      },
+      {
+        id: "action-launch-workspace",
+        group: "Actions",
+        label: "Launch ShieldStaff Workspace Directly",
+        hint: "/workspace",
+        keywords: "workspace launch start copilot",
+        run: () => {
+          onClose();
+          navigate(`/workspace?workspace=${ws}`);
+        },
+      },
+    ];
+
     const routeCommands: CommandItem[] = [
       {
         id: "route-workspace",
         group: "Routes",
-        label: "Open Live Review Copilot",
+        label: "Open Live Review Copilot & Bento Canvas",
         hint: "/workspace",
         keywords: "workspace copilot canvas chat",
         run: () => {
@@ -92,7 +121,7 @@ export function CommandPaletteModal({ open, onClose }: CommandPaletteModalProps)
       {
         id: "route-results",
         group: "Routes",
-        label: "Open Executive Results",
+        label: "Open Executive Findings Report",
         hint: "/results",
         keywords: "results analytics export xlsx report",
         run: () => {
@@ -103,25 +132,12 @@ export function CommandPaletteModal({ open, onClose }: CommandPaletteModalProps)
       {
         id: "route-audit",
         group: "Routes",
-        label: "Open SHA-256 Audit Ledger",
+        label: "Open Cryptographic Audit Ledger",
         hint: "/results?tab=audit",
-        keywords: "audit ledger sha256 checksum log",
+        keywords: "audit ledger sha256 checksum log integrity",
         run: () => {
           onClose();
           navigate("/results?tab=audit");
-        },
-      },
-      {
-        id: "action-load-demo",
-        group: "Routes",
-        label: "Load Demo Case & Open Workspace",
-        hint: "4-doc corpus",
-        keywords: "demo corpus load sample soc2 iam",
-        run: async () => {
-          onClose();
-          await loadDemo();
-          const latestWs = useBertStore.getState().workspaceId || workspaceId || "default";
-          navigate(`/workspace?workspace=${encodeURIComponent(latestWs)}`);
         },
       },
     ];
@@ -130,8 +146,8 @@ export function CommandPaletteModal({ open, onClose }: CommandPaletteModalProps)
       {
         id: "pref-theme",
         group: "Preferences",
-        label: isDark ? "Switch to Light Theme" : "Switch to Dark Theme",
-        hint: isDark ? "Dark -> Light" : "Light -> Dark",
+        label: isDark ? "Switch to Daylight Archival Theme" : "Switch to Deep Midnight Theme",
+        hint: isDark ? "Dark → Light" : "Light → Dark",
         keywords: "theme dark light appearance mode",
         run: () => {
           toggleTheme();
@@ -140,7 +156,7 @@ export function CommandPaletteModal({ open, onClose }: CommandPaletteModalProps)
       },
     ];
 
-    return [...sectionCommands, ...routeCommands, ...prefCommands];
+    return [...sectionCommands, ...actionCommands, ...routeCommands, ...prefCommands];
   }, [isDark, loadDemo, navigate, onClose, toggleTheme, workspaceId]);
 
   const filtered = useMemo(() => {
@@ -183,6 +199,7 @@ export function CommandPaletteModal({ open, onClose }: CommandPaletteModalProps)
 
   const iconForItem = (item: CommandItem) => {
     if (item.group === "Sections") return Compass;
+    if (item.group === "Actions") return Sparkles;
     if (item.id === "route-workspace") return Bot;
     if (item.id === "route-triage") return AlertTriangle;
     if (item.id === "route-results") return BarChart3;

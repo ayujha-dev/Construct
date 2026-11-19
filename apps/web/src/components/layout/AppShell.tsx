@@ -2,8 +2,6 @@ import { Menu, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { AttioSidebar } from "../navigation/AttioSidebar";
-import { WeTransferIconRail } from "../navigation/WeTransferIconRail";
-import { WeTransferTopPill } from "../navigation/WeTransferTopPill";
 import { ThemeToggle } from "../ui/ThemeToggle";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -22,12 +20,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {isLanding ? (
         <div className="w-full min-h-screen flex flex-col">
-          <WeTransferIconRail />
-          <WeTransferTopPill />
           <main
             id="main-content"
             tabIndex={-1}
-            className="flex-1 md:ml-16 min-h-screen min-w-0 overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)] focus:outline-none"
+            className="flex-1 w-full min-h-screen min-w-0 overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)] focus:outline-none"
           >
             {children}
           </main>
